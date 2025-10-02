@@ -1,7 +1,4 @@
-use std::{
-    io::{BufReader, prelude::*},
-    net::{TcpListener, TcpStream},
-};
+use std::{io::{BufReader, prelude::*}, net::{TcpListener, TcpStream}, thread};
 use std::collections::HashMap;
 
 const USER_AGENT: &str = "User-Agent";
@@ -87,8 +84,10 @@ fn main() {
     let listener = TcpListener::bind("127.0.0.1:4221").unwrap();
     for stream in listener.incoming() {
         match stream {
-            Ok(_stream) => {
-                handle_connection(_stream);
+            Ok(stream) => {
+                thread::spawn(|| {
+                    handle_connection(stream);
+                });
             }
             Err(e) => {
                 println!("error: {}", e);
