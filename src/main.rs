@@ -31,7 +31,26 @@ fn parse_request<'a>(request: &'a Vec<String>) -> Request<'a> {
     }
 }
 
-fn handle_connection(mut stream: TcpStream) {
+fn process_root(mut stream : TcpStream,request: &Request) {
+    let response = "HTTP/1.1 200 OK\r\n\r\n";
+    stream.write_all(response.as_bytes()).unwrap();
+}
+
+fn process_404(mut stream : TcpStream,request: &Request) {
+    let response = "HTTP/1.1 404 Not Found\r\n\r\n";
+    stream.write_all(response.as_bytes()).unwrap();
+}
+
+fn process_echo(mut stream : TcpStream,request: &Request) {
+    let status_line = "HTTP/1.1 200 OK";
+    let contents = request.path.split_at(6).1;
+    let length = contents.len();
+
+    let response = format!("{status_line}\r\nContent-Type: text/plain\r\nContent-Length: {length}\r\n\r\n{contents}");
+    stream.write_all(response.as_bytes()).unwrap();
+}
+
+fn handle_connection(stream: TcpStream) {
     let buf_reader = BufReader::new(&stream);
     let http_request: Vec<_> = buf_reader
         .lines()
@@ -42,11 +61,11 @@ fn handle_connection(mut stream: TcpStream) {
     let req = parse_request(&http_request);
     println!("{req:#?}");
     if req.path == "/" {
-        let response = "HTTP/1.1 200 OK\r\n\r\n";
-        stream.write_all(response.as_bytes()).unwrap();
+        process_root(stream, &req);
+    } else if req.path.starts_with("/echo") {
+        process_echo(stream, &req);
     } else {
-        let response = "HTTP/1.1 404 Not Found\r\n\r\n";
-        stream.write_all(response.as_bytes()).unwrap();
+        process_404(stream, &req);
     }
 }
 
