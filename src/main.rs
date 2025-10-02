@@ -3,6 +3,34 @@ use std::{
     net::{TcpListener, TcpStream},
 };
 
+#[derive(Debug)]
+struct Request<'a> {
+    method: &'a str,
+    path: &'a str,
+    version: &'a str,
+    headers: Vec<(&'a str, &'a str)>,
+    body: &'a str,
+}
+
+fn parse_request<'a>(request: &'a Vec<String>) -> Request<'a> {
+    let mut iter = request.iter();
+    let status_line = iter.next().unwrap().split_whitespace().collect::<Vec<&str>>();
+    Request{
+        method: status_line[0],
+        path: status_line[1],
+        version:status_line[2],
+        headers: iter.map(|header| {
+            let parts: Vec<&str> = header.split(": ").collect();
+            if parts.len() >= 2 {
+                (parts[0], parts[1])
+            } else {
+                (parts[0], "")
+            }
+        }).collect(),
+        body: "",
+    }
+}
+
 fn handle_connection(mut stream: TcpStream) {
     let buf_reader = BufReader::new(&stream);
     let http_request: Vec<_> = buf_reader
@@ -11,12 +39,15 @@ fn handle_connection(mut stream: TcpStream) {
         .take_while(|line| !line.is_empty())
         .collect();
 
-    println!("Request: {http_request:#?}");
-
-    let response = "HTTP/1.1 200 OK\r\n\r\n";
-
-    stream.write_all(response.as_bytes()).unwrap();
-
+    let req = parse_request(&http_request);
+    println!("{req:#?}");
+    if req.path == "/" {
+        let response = "HTTP/1.1 200 OK\r\n\r\n";
+        stream.write_all(response.as_bytes()).unwrap();
+    } else {
+        let response = "HTTP/1.1 404 Not Found\r\n\r\n";
+        stream.write_all(response.as_bytes()).unwrap();
+    }
 }
 
 fn main() {
