@@ -2,13 +2,19 @@ use std::{
     io::{BufReader, prelude::*},
     net::{TcpListener, TcpStream},
 };
+use std::collections::HashMap;
+
+const USER_AGENT: &str = "User-Agent";
+const OK_EMPTY: &str = "HTTP/1.1 200 OK\r\n\r\n";
+const OK: &str = "HTTP/1.1 200 OK";
+const NOT_FOUND: &str = "HTTP/1.1 404 Not Found\r\n\r\n";
 
 #[derive(Debug)]
 struct Request<'a> {
     method: &'a str,
     path: &'a str,
     version: &'a str,
-    headers: Vec<(&'a str, &'a str)>,
+    headers: HashMap<&'a str,  &'a str>,
     body: &'a str,
 }
 
@@ -32,21 +38,26 @@ fn parse_request<'a>(request: &'a Vec<String>) -> Request<'a> {
 }
 
 fn process_root(mut stream : TcpStream,request: &Request) {
-    let response = "HTTP/1.1 200 OK\r\n\r\n";
-    stream.write_all(response.as_bytes()).unwrap();
+    stream.write_all(OK_EMPTY.as_bytes()).unwrap();
 }
 
 fn process_404(mut stream : TcpStream,request: &Request) {
-    let response = "HTTP/1.1 404 Not Found\r\n\r\n";
-    stream.write_all(response.as_bytes()).unwrap();
+    stream.write_all(NOT_FOUND.as_bytes()).unwrap();
 }
 
 fn process_echo(mut stream : TcpStream,request: &Request) {
-    let status_line = "HTTP/1.1 200 OK";
     let contents = request.path.split_at(6).1;
     let length = contents.len();
 
-    let response = format!("{status_line}\r\nContent-Type: text/plain\r\nContent-Length: {length}\r\n\r\n{contents}");
+    let response = format!("{OK}\r\nContent-Type: text/plain\r\nContent-Length: {length}\r\n\r\n{contents}");
+    stream.write_all(response.as_bytes()).unwrap();
+}
+
+fn process_user_agent(mut stream : TcpStream,request: &Request) {
+    let contents = request.headers.get(USER_AGENT).unwrap();
+    let length = contents.len();
+
+    let response = format!("{OK}\r\nContent-Type: text/plain\r\nContent-Length: {length}\r\n\r\n{contents}");
     stream.write_all(response.as_bytes()).unwrap();
 }
 
@@ -64,6 +75,8 @@ fn handle_connection(stream: TcpStream) {
         process_root(stream, &req);
     } else if req.path.starts_with("/echo") {
         process_echo(stream, &req);
+    } else if req.path.starts_with("/user-agent") {
+        process_user_agent(stream, &req);
     } else {
         process_404(stream, &req);
     }
