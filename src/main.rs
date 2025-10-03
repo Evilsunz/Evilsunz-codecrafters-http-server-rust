@@ -2,6 +2,8 @@ use std::{env, fs, io::{prelude::*}, net::{TcpListener, TcpStream}, thread};
 use std::collections::HashMap;
 use std::fmt::format;
 use std::fs::File;
+use flate2::Compression;
+use flate2::write::{GzEncoder, ZlibEncoder};
 
 const USER_AGENT: &str = "User-Agent";
 const OK_EMPTY: &str = "HTTP/1.1 200 OK\r\n\r\n";
@@ -84,11 +86,19 @@ fn process_echo(mut stream : TcpStream,request: &Request) {
     let length = contents.len();
     let mut response = String::from("");
     if (request.headers.get(ACCEPT_ENCODING).is_some() && request.headers.get(ACCEPT_ENCODING).unwrap().contains(GZIP)) {
-        response = format!("{OK}\r\n{TEXT_PLAIN}\r\n{CONTENT_ENCODING_GZIP}\r\n{CONTENT_LENGTH_NAME}{length}\r\n\r\n{contents}");
+        let mut e = GzEncoder::new(Vec::new(), Compression::default());
+        e.write_all(contents.as_bytes()).unwrap();
+        let compressed_bytes = e.finish().unwrap();
+        let slice: &[u8] = &compressed_bytes;
+        let compressed_lenght = slice.len();
+
+        response = format!("{OK}\r\n{TEXT_PLAIN}\r\n{CONTENT_ENCODING_GZIP}\r\n{CONTENT_LENGTH_NAME}{compressed_lenght}\r\n\r\n");
+        stream.write_all(response.as_bytes()).unwrap();
+        stream.write_all(slice).unwrap();
     } else {
         response = format!("{OK}\r\n{TEXT_PLAIN}\r\n{CONTENT_LENGTH_NAME}{length}\r\n\r\n{contents}");
+        stream.write_all(response.as_bytes()).unwrap();
     }
-    stream.write_all(response.as_bytes()).unwrap();
 }
 
 fn process_user_agent(mut stream : TcpStream,request: &Request) {
