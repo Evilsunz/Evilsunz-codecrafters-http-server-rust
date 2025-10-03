@@ -13,6 +13,9 @@ const GET: &str = "GET";
 const TEXT_PLAIN: &str = "Content-Type: text/plain";
 const OCTET_STREAM: &str = "Content-Type: application/octet-stream";
 const CONTENT_LENGTH_NAME: &str = "Content-Length: ";
+const CONTENT_ENCODING_GZIP: &str = "Content-Encoding: gzip";
+const ACCEPT_ENCODING: &str = "Accept-Encoding";
+const GZIP: &str = "gzip";
 
 #[derive(Debug)]
 struct Request {
@@ -79,8 +82,12 @@ fn process_404(mut stream : TcpStream,request: &Request) {
 fn process_echo(mut stream : TcpStream,request: &Request) {
     let contents = request.path.split_at(6).1;
     let length = contents.len();
-
-    let response = format!("{OK}\r\n{TEXT_PLAIN}\r\n{CONTENT_LENGTH_NAME}{length}\r\n\r\n{contents}");
+    let mut response = String::from("");
+    if (request.headers.get(ACCEPT_ENCODING).is_some() && request.headers.get(ACCEPT_ENCODING).unwrap() == GZIP) {
+        response = format!("{OK}\r\n{TEXT_PLAIN}\r\n{CONTENT_ENCODING_GZIP}\r\n{CONTENT_LENGTH_NAME}{length}\r\n\r\n{contents}");
+    } else {
+        response = format!("{OK}\r\n{TEXT_PLAIN}\r\n{CONTENT_LENGTH_NAME}{length}\r\n\r\n{contents}");
+    }
     stream.write_all(response.as_bytes()).unwrap();
 }
 
