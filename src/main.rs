@@ -6,8 +6,8 @@ use flate2::Compression;
 use flate2::write::{GzEncoder, ZlibEncoder};
 
 const USER_AGENT: &str = "User-Agent";
-const OK_EMPTY: &str = "HTTP/1.1 200 OK\r\n\r\n";
-const OK_EMPTY_CONNECTION_CLOSE: &str = "HTTP/1.1 200 OK\r\n\r\nConnection: close\r\n";
+const OK_EMPTY: &str = "HTTP/1.1 200 OK\r\nContent-Length:0\r\n\r\n";
+const OK_EMPTY_CONNECTION_CLOSE: &str = "HTTP/1.1 200 OK\r\n\r\nConnection: close\r\n\r\n";
 const ALL_CONNECTION_CLOSE: &str = "Connection: close";
 const CONNECTION_CLOSE: &str = "Connection";
 const CONNECTION_CLOSE_VALUE: &str = "close";
