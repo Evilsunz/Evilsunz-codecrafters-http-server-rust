@@ -7,6 +7,10 @@ use flate2::write::{GzEncoder, ZlibEncoder};
 
 const USER_AGENT: &str = "User-Agent";
 const OK_EMPTY: &str = "HTTP/1.1 200 OK\r\n\r\n";
+const OK_EMPTY_CONNECTION_CLOSE: &str = "HTTP/1.1 200 OK\r\n\r\nConnection: close\r\n";
+const ALL_CONNECTION_CLOSE: &str = "Connection: close";
+const CONNECTION_CLOSE: &str = "Connection";
+const CONNECTION_CLOSE_VALUE: &str = "close";
 const CREATED_EMPTY: &str = "HTTP/1.1 201 Created\r\n\r\n";
 const NOT_FOUND_EMPTY: &str = "HTTP/1.1 404 Not Found\r\n\r\n";
 const OK: &str = "HTTP/1.1 200 OK";
@@ -72,8 +76,13 @@ fn parse_request(buf: &[u8; 1024]) -> Request {
 }
 
 fn process_root(stream: &mut TcpStream, request: &Request) {
-    stream.write_all(OK_EMPTY.as_bytes()).unwrap();
-    stream.flush().unwrap();
+    if (request.headers.get(CONNECTION_CLOSE).is_some() && request.headers.get(CONNECTION_CLOSE).unwrap().eq(CONNECTION_CLOSE_VALUE)) {
+        stream.write_all(OK_EMPTY_CONNECTION_CLOSE.as_bytes()).unwrap();
+        stream.flush().unwrap();
+    } else {
+        stream.write_all(OK_EMPTY.as_bytes()).unwrap();
+        stream.flush().unwrap();
+    }
 }
 
 fn process_404(stream: &mut TcpStream, request: &Request) {
@@ -96,7 +105,12 @@ fn process_echo(stream: &mut TcpStream, request: &Request) {
             stream.write_all(slice).unwrap();
             stream.flush().unwrap();
         } else {
-            response = format!("{OK}\r\n{TEXT_PLAIN}\r\n{CONTENT_LENGTH_NAME}{length}\r\n\r\n{contents}");
+            response = String::from("");
+            if (request.headers.get(CONNECTION_CLOSE).is_some() && request.headers.get(CONNECTION_CLOSE).unwrap().eq(CONNECTION_CLOSE_VALUE)) {
+                response = format!("{OK}\r\n{TEXT_PLAIN}\r\n{ALL_CONNECTION_CLOSE}\r\n{CONTENT_LENGTH_NAME}{length}\r\n\r\n{contents}");
+            } else {
+                response = format!("{OK}\r\n{TEXT_PLAIN}\r\n{CONTENT_LENGTH_NAME}{length}\r\n\r\n{contents}");
+            }
             stream.write(response.as_bytes()).unwrap();
             stream.flush().unwrap();
         }
@@ -106,7 +120,13 @@ fn process_user_agent(stream: &mut TcpStream, request: &Request) {
     let contents = request.headers.get(USER_AGENT).unwrap();
     let length = contents.len();
 
-    let response = format!("{OK}\r\n{TEXT_PLAIN}\r\n{CONTENT_LENGTH_NAME}{length}\r\n\r\n{contents}");
+    let mut response = String::from("");
+    if (request.headers.get(CONNECTION_CLOSE).is_some() && request.headers.get(CONNECTION_CLOSE).unwrap().eq(CONNECTION_CLOSE_VALUE)) {
+        response = format!("{OK}\r\n{TEXT_PLAIN}\r\n{ALL_CONNECTION_CLOSE}\r\n{CONTENT_LENGTH_NAME}{length}\r\n\r\n{contents}");
+    } else {
+        response = format!("{OK}\r\n{TEXT_PLAIN}\r\n{CONTENT_LENGTH_NAME}{length}\r\n\r\n{contents}");
+    }
+
     stream.write_all(response.as_bytes()).unwrap();
     stream.flush().unwrap();
 }
@@ -176,7 +196,7 @@ fn handle_stream(mut stream: TcpStream) {
         // stream.write_all(&response.build()).unwrap();
         // stream.flush().unwrap();
         
-        if let Some(connection) = req.headers.get("connection") {
+        if let Some(connection) = req.headers.get("Connection") {
             if connection.eq_ignore_ascii_case("close") {
                 break;
             }
