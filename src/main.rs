@@ -172,36 +172,42 @@ fn process_files_post(stream: &mut TcpStream, request: &Request) {
 fn handle_stream(mut stream: TcpStream) {
     loop {
         let mut buf = [0; 1024];
-        let bytes_read = match stream.read(&mut buf) {
+        match stream.read(&mut buf) {
             Ok(s) => s,
             Err(_) => break,
         };
         let req = parse_request(&buf);
-
         println!("{req:#?}");
-        if req.path == "/" {
-            process_root(&mut stream, &req);
-        } else if req.path.starts_with("/echo") {
-            process_echo(&mut stream, &req);
-        } else if req.path.starts_with("/user-agent") {
-            process_user_agent(&mut stream, &req);
-        } else if req.method == GET && req.path.starts_with("/files") {
-            process_files_get(&mut stream, &req);
-        } else if req.method == POST && req.path.starts_with("/files") {
-            process_files_post(&mut stream, &req);
-        } else {
-            process_404(&mut stream, &req);
-        }
 
-        // stream.write_all(&response.build()).unwrap();
-        // stream.flush().unwrap();
-        
-        if let Some(connection) = req.headers.get("Connection") {
-            if connection.eq_ignore_ascii_case("close") {
-                break;
-            }
+        route_request(&mut stream, &req);
+
+        if should_close_connection(&req) {
+            break;
         }
     }
+}
+
+fn route_request(stream: &mut TcpStream, req: &Request) {
+    if req.path == "/" {
+        process_root(stream, req);
+    } else if req.path.starts_with("/echo") {
+        process_echo(stream, req);
+    } else if req.path.starts_with("/user-agent") {
+        process_user_agent(stream, req);
+    } else if req.method == GET && req.path.starts_with("/files") {
+        process_files_get(stream, req);
+    } else if req.method == POST && req.path.starts_with("/files") {
+        process_files_post(stream, req);
+    } else {
+        process_404(stream, req);
+    }
+}
+
+fn should_close_connection(req: &Request) -> bool {
+    req.headers
+        .get("Connection")
+        .map(|conn| conn.eq_ignore_ascii_case("close"))
+        .unwrap_or(false)
 }
 
 // fn handle_connection(mut stream: TcpStream) {
